@@ -1,0 +1,11 @@
+.git
+.env
+db.sqlite3*
+backups_data/
+staticfiles/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+deploy/certs/
+deploy/secrets/

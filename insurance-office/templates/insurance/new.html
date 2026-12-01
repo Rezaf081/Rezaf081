@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}ثبت بیمه جدید{% endblock %}
+{% block page_title %}ثبت بیمه جدید{% endblock %}
+
+{% block content %}
+{% if errors %}
+<div class="alert alert-danger">
+  <strong>خطاهای زیر رفع شود:</strong>
+  <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<form method="post" id="insuranceForm" class="form-stack" novalidate>
+  {% csrf_token %}
+  <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}">
+
+  <section class="card">
+    <div class="card-head"><h2>مشخصات بیمه‌گذار</h2>
+      {% if existing_customer_id %}<a class="btn btn-ghost btn-sm" href="{% url 'customer_detail' existing_customer_id %}">مشاهده پرونده موجود</a>{% endif %}
+    </div>
+    <div class="form-grid">
+      <label class="field">
+        <span>کد ملی *</span>
+        <input type="text" name="national_code" id="nationalCodeInput" inputmode="numeric" maxlength="10" required value="{{ form_data.national_code|default:'' }}">
+      </label>
+      <label class="field">
+        <span>نام *</span>
+        <input type="text" name="first_name" required value="{{ form_data.first_name|default:'' }}">
+      </label>
+      <label class="field">
+        <span>نام خانوادگی *</span>
+        <input type="text" name="last_name" required value="{{ form_data.last_name|default:'' }}">
+      </label>
+      <label class="field">
+        <span>شماره همراه</span>
+        <input type="text" name="phone" inputmode="numeric" value="{{ form_data.phone|default:'' }}">
+      </label>
+    </div>
+    <div id="customerLookupHint" class="hint"></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>مشخصات بیمه</h2></div>
+    <div class="form-grid">
+      <label class="field">
+        <span>گروه بیمه *</span>
+        <select name="group_id" id="groupSelect">
+          {% for g in groups %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>نوع بیمه *</span>
+        <select name="insurance_type_id" id="typeSelect" required>
+          {% for t in types %}<option value="{{ t.pk }}" data-group="{{ t.group_id }}" {% if form_data.insurance_type_id == t.pk|stringformat:'s' %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>شرکت بیمه</span>
+        <select name="insurance_company_id">
+          <option value="">— انتخاب کنید —</option>
+          {% for c in companies %}<option value="{{ c.pk }}" {% if form_data.insurance_company_id == c.pk|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>مبلغ کل (ریال) *</span>
+        <input type="text" name="amount_rial" id="amountInput" inputmode="numeric" class="money-input" required value="{{ form_data.amount_rial|default:'' }}">
+      </label>
+      <label class="field">
+        <span>تاریخ بیمه (شمسی) *</span>
+        <input type="text" name="insurance_date" class="jalali-input" placeholder="۱۴۰۴/۰۱/۰۱" required value="{{ form_data.insurance_date|default:today_jalali }}">
+      </label>
+      <label class="field">
+        <span>شماره بیمه‌نامه</span>
+        <input type="text" name="policy_number" value="{{ form_data.policy_number|default:'' }}">
+      </label>
+      <label class="field span-2">
+        <span>توضیحات</span>
+        <textarea name="description" rows="2">{{ form_data.description|default:'' }}</textarea>
+      </label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>روش پرداخت</h2></div>
+    <div class="radio-row">
+      <label class="radio-card"><input type="radio" name="payment_method" value="cash" {% if form_data.payment_method == 'cash' %}checked{% endif %}> نقدی</label>
+      <label class="radio-card"><input type="radio" name="payment_method" value="installment" {% if form_data.payment_method == 'installment' or not form_data.payment_method %}checked{% endif %}> قسطی</label>
+      <label class="radio-card"><input type="radio" name="payment_method" value="cheque" {% if form_data.payment_method == 'cheque' %}checked{% endif %}> چک</label>
+    </div>
+
+    <div id="cashBox" class="method-box" hidden>
+      <label class="check"><input type="checkbox" name="cash_confirmed" value="1"> دریافت کل وجه نقد را تأیید می‌کنم.</label>
+    </div>
+
+    <div id="advanceBox" class="method-box">
+      <div class="form-grid">
+        <label class="field">
+          <span>پیش‌پرداخت نقدی (ریال)</span>
+          <input type="text" name="advance_rial" id="advanceInput" inputmode="numeric" class="money-input" value="{{ form_data.advance_rial|default:'' }}">
+        </label>
+        <label class="check align-end"><input type="checkbox" name="advance_confirmed" value="1"> دریافت پیش‌پرداخت را تأیید می‌کنم.</label>
+      </div>
+    </div>
+
+    <div id="installmentBox" class="method-box">
+      <div class="card-head"><h3>اقساط</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="addInstallment">افزودن قسط</button>
+      </div>
+      <div id="installmentRows">
+        {% for row in rows.installments %}
+        <div class="dynamic-row" data-row>
+          <label class="field"><span>مبلغ قسط (ریال)</span><input type="text" name="inst_amount_{{ forloop.counter0 }}" class="money-input row-amount" value="{{ row.amount }}"></label>
+          <label class="field"><span>تاریخ سررسید (شمسی)</span><input type="text" name="inst_due_{{ forloop.counter0 }}" class="jalali-input" placeholder="۱۴۰۴/۰۲/۰۱" value="{{ row.due }}"></label>
+          <label class="field grow"><span>توضیح</span><input type="text" name="inst_desc_{{ forloop.counter0 }}" value="{{ row.desc }}"></label>
+          <button type="button" class="btn btn-ghost btn-sm" data-remove-row>حذف</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div id="chequeBox" class="method-box" hidden>
+      <div class="card-head"><h3>چک‌ها</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="addCheque">افزودن چک</button>
+      </div>
+      <div id="chequeRows">
+        {% for row in rows.cheques %}
+        <div class="dynamic-row wrap" data-row>
+          <label class="field"><span>شناسه صیادی</span><input type="text" name="chq_sayad_{{ forloop.counter0 }}" inputmode="numeric" maxlength="16" value="{{ row.sayad }}"></label>
+          <label class="field"><span>شماره سریال</span><input type="text" name="chq_serial_{{ forloop.counter0 }}" value="{{ row.serial }}"></label>
+          <label class="field"><span>نام بانک</span><input type="text" name="chq_bank_{{ forloop.counter0 }}" value="{{ row.bank }}"></label>
+          <label class="field"><span>نام صادرکننده</span><input type="text" name="chq_issuer_{{ forloop.counter0 }}" value="{{ row.issuer }}"></label>
+          <label class="field"><span>مبلغ (ریال)</span><input type="text" name="chq_amount_{{ forloop.counter0 }}" class="money-input row-amount" value="{{ row.amount }}"></label>
+          <label class="field"><span>تاریخ دریافت (شمسی)</span><input type="text" name="chq_received_{{ forloop.counter0 }}" class="jalali-input" placeholder="۱۴۰۴/۰۱/۰۱" value="{{ row.received }}"></label>
+          <label class="field"><span>تاریخ سررسید (شمسی)</span><input type="text" name="chq_due_{{ forloop.counter0 }}" class="jalali-input" placeholder="۱۴۰۴/۰۲/۰۱" value="{{ row.due }}"></label>
+          <label class="field grow"><span>توضیح</span><input type="text" name="chq_desc_{{ forloop.counter0 }}" value="{{ row.desc }}"></label>
+          <button type="button" class="btn btn-ghost btn-sm" data-remove-row>حذف</button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="totals-bar" id="totalsBar">
+      <span>مبلغ کل: <strong id="totalAmount">۰</strong> ریال</span>
+      <span>پیش‌پرداخت: <strong id="totalAdvance">۰</strong> ریال</span>
+      <span>جمع ردیف‌ها: <strong id="totalRows">۰</strong> ریال</span>
+      <span>اختلاف: <strong id="totalDiff">۰</strong> ریال</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>سفته و ضمانت‌های دریافتی <small class="hint">(مستقل از روش پرداخت؛ در جمع مبلغ بیمه وارد نمی‌شود)</small></h2>
+      <button type="button" class="btn btn-ghost btn-sm" id="addGuarantee">افزودن ضمانت</button>
+    </div>
+    <div id="guaranteeRows">
+      {% for row in rows.guarantees %}
+      <div class="dynamic-row wrap" data-row>
+        <label class="field"><span>نوع ضمانت</span>
+          <select name="grt_type_{{ forloop.counter0 }}">
+            <option value="promissory_note" {% if row.type == 'promissory_note' %}selected{% endif %}>سفته</option>
+            <option value="guarantee_cheque" {% if row.type == 'guarantee_cheque' %}selected{% endif %}>چک ضمانت</option>
+          </select>
+        </label>
+        <label class="field"><span>شماره سریال/شناسه</span><input type="text" name="grt_serial_{{ forloop.counter0 }}" value="{{ row.serial }}"></label>
+        <label class="field"><span>مبلغ ضمانت (ریال)</span><input type="text" name="grt_amount_{{ forloop.counter0 }}" class="money-input" value="{{ row.amount }}"></label>
+        <label class="field"><span>تاریخ دریافت (شمسی)</span><input type="text" name="grt_received_{{ forloop.counter0 }}" class="jalali-input" placeholder="۱۴۰۴/۰۱/۰۱" value="{{ row.received }}"></label>
+        <label class="field"><span>نام صادرکننده</span><input type="text" name="grt_issuer_{{ forloop.counter0 }}" value="{{ row.issuer }}"></label>
+        <label class="field grow"><span>توضیحات</span><input type="text" name="grt_desc_{{ forloop.counter0 }}" value="{{ row.desc }}"></label>
+        <button type="button" class="btn btn-ghost btn-sm" data-remove-row>حذف</button>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">ثبت قطعی بیمه</button>
+    <a class="btn btn-ghost" href="{% url 'dashboard' %}">انصراف</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById("insuranceForm");
+  var groupSelect = document.getElementById("groupSelect");
+  var typeSelect = document.getElementById("typeSelect");
+
+  function filterTypes() {
+    var gid = groupSelect.value;
+    Array.prototype.forEach.call(typeSelect.options, function (opt) {
+      opt.hidden = opt.getAttribute("data-group") !== gid;
+    });
+    var firstVisible = Array.prototype.find.call(typeSelect.options, function (o) { return !o.hidden; });
+    if (firstVisible) typeSelect.value = firstVisible.value;
+  }
+  groupSelect.addEventListener("change", filterTypes);
+  filterTypes();
+
+  // جستجوی مشتری پس از تکمیل کد ملی
+  var codeInput = document.getElementById("nationalCodeInput");
+  var hint = document.getElementById("customerLookupHint");
+  codeInput.addEventListener("blur", function () {
+    var code = codeInput.value.trim();
+    if (code.length !== 10) return;
+    fetch("{% url 'customer_lookup_api' %}", {
+      method: "POST",
+      headers: {"X-CSRFToken": window.APP_CONFIG.csrfToken, "Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams({national_code: code, csrfmiddlewaretoken: window.APP_CONFIG.csrfToken})
+    }).then(function (r) { return r.json(); }).then(function (data) {
+      if (data.exists) {
+        form.first_name.value = data.first_name;
+        form.last_name.value = data.last_name;
+        form.phone.value = data.phone || "";
+        hint.innerHTML = 'پرونده موجود یافت شد. <a href="' + data.url + '">مشاهده پرونده</a>';
+      } else if (!data.error) {
+        hint.textContent = "مشتری جدید است؛ با ثبت قطعی، پرونده ایجاد می‌شود.";
+      }
+    }).catch(function () {});
+  });
+
+  // نمایش/مخفی بخش‌های روش پرداخت
+  var methodRadios = form.querySelectorAll('input[name="payment_method"]');
+  function syncMethod() {
+    var method = form.querySelector('input[name="payment_method"]:checked').value;
+    document.getElementById("cashBox").hidden = method !== "cash";
+    document.getElementById("advanceBox").hidden = method === "cash";
+    document.getElementById("installmentBox").hidden = method !== "installment";
+    document.getElementById("chequeBox").hidden = method !== "cheque";
+    updateTotals();
+  }
+  methodRadios.forEach(function (r) { r.addEventListener("change", syncMethod); });
+
+  // ردیف‌های پویا
+  var counters = {inst: 0, chq: 0, grt: 0};
+  function renumber(container, prefix) {
+    container.querySelectorAll("[data-row]").forEach(function (row, i) {
+      row.querySelectorAll("input, select").forEach(function (el) {
+        var m = el.name.match(new RegExp("^" + prefix + "_(\\w+?)_\\d+$"));
+        if (m) el.name = prefix + "_" + m[1] + "_" + i;
+      });
+    });
+  }
+  function addRow(containerId, prefix, html) {
+    var container = document.getElementById(containerId);
+    var idx = container.querySelectorAll("[data-row]").length;
+    var div = document.createElement("div");
+    div.innerHTML = html.replaceAll("__IDX__", idx);
+    container.appendChild(div.firstElementChild);
+    renumber(container, prefix);
+    bindMoneyInputs(container);
+    updateTotals();
+  }
+  var instHtml = '<div class="dynamic-row" data-row>' +
+    '<label class="field"><span>مبلغ قسط (ریال)</span><input type="text" name="inst_amount___IDX__" class="money-input row-amount" inputmode="numeric"></label>' +
+    '<label class="field"><span>تاریخ سررسید (شمسی)</span><input type="text" name="inst_due___IDX__" class="jalali-input" placeholder="۱۴۰۴/۰۲/۰۱"></label>' +
+    '<label class="field grow"><span>توضیح</span><input type="text" name="inst_desc___IDX__"></label>' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-remove-row>حذف</button></div>';
+  var chqHtml = '<div class="dynamic-row wrap" data-row>' +
+    '<label class="field"><span>شناسه صیادی</span><input type="text" name="chq_sayad___IDX__" inputmode="numeric" maxlength="16"></label>' +
+    '<label class="field"><span>شماره سریال</span><input type="text" name="chq_serial___IDX__"></label>' +
+    '<label class="field"><span>نام بانک</span><input type="text" name="chq_bank___IDX__"></label>' +
+    '<label class="field"><span>نام صادرکننده</span><input type="text" name="chq_issuer___IDX__"></label>' +
+    '<label class="field"><span>مبلغ (ریال)</span><input type="text" name="chq_amount___IDX__" class="money-input row-amount" inputmode="numeric"></label>' +
+    '<label class="field"><span>تاریخ دریافت (شمسی)</span><input type="text" name="chq_received___IDX__" class="jalali-input" placeholder="۱۴۰۴/۰۱/۰۱"></label>' +
+    '<label class="field"><span>تاریخ سررسید (شمسی)</span><input type="text" name="chq_due___IDX__" class="jalali-input" placeholder="۱۴۰۴/۰۲/۰۱"></label>' +
+    '<label class="field grow"><span>توضیح</span><input type="text" name="chq_desc___IDX__"></label>' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-remove-row>حذف</button></div>';
+  var grtHtml = '<div class="dynamic-row wrap" data-row>' +
+    '<label class="field"><span>نوع ضمانت</span><select name="grt_type___IDX__"><option value="promissory_note">سفته</option><option value="guarantee_cheque">چک ضمانت</option></select></label>' +
+    '<label class="field"><span>شماره سریال/شناسه</span><input type="text" name="grt_serial___IDX__"></label>' +
+    '<label class="field"><span>مبلغ ضمانت (ریال)</span><input type="text" name="grt_amount___IDX__" class="money-input" inputmode="numeric"></label>' +
+    '<label class="field"><span>تاریخ دریافت (شمسی)</span><input type="text" name="grt_received___IDX__" class="jalali-input" placeholder="۱۴۰۴/۰۱/۰۱"></label>' +
+    '<label class="field"><span>نام صادرکننده</span><input type="text" name="grt_issuer___IDX__"></label>' +
+    '<label class="field grow"><span>توضیحات</span><input type="text" name="grt_desc___IDX__"></label>' +
+    '<button type="button" class="btn btn-ghost btn-sm" data-remove-row>حذف</button></div>';
+
+  document.getElementById("addInstallment").addEventListener("click", function () { addRow("installmentRows", "inst", instHtml); });
+  document.getElementById("addCheque").addEventListener("click", function () { addRow("chequeRows", "chq", chqHtml); });
+  document.getElementById("addGuarantee").addEventListener("click", function () { addRow("guaranteeRows", "grt", grtHtml); });
+
+  form.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-remove-row]");
+    if (!btn) return;
+    var row = btn.closest("[data-row]");
+    var container = row.parentElement;
+    row.remove();
+    var prefix = row.querySelector("input, select").name.split("_")[0];
+    renumber(container, prefix);
+    updateTotals();
+  });
+
+  // محاسبه زنده جمع‌ها (نمایشی؛ اعتبارسنجی نهایی در سرور است)
+  function parseNum(v) {
+    var s = String(v || "").replace(/[۰-۹]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹".indexOf(d); }).replace(/[٠-٩]/g, function (d) { return "٠١٢٣٤٥٦٧٨٩".indexOf(d); }).replace(/[^\d]/g, "");
+    return s ? parseInt(s, 10) : 0;
+  }
+  function faNum(n) {
+    return String(n).replace(/\d/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[d]; });
+  }
+  function updateTotals() {
+    var total = parseNum(document.getElementById("amountInput").value);
+    var advance = parseNum(document.getElementById("advanceInput").value);
+    var method = form.querySelector('input[name="payment_method"]:checked').value;
+    var rowsSum = 0;
+    if (method === "installment") {
+      document.querySelectorAll("#installmentRows .row-amount").forEach(function (el) { rowsSum += parseNum(el.value); });
+    } else if (method === "cheque") {
+      document.querySelectorAll("#chequeRows .row-amount").forEach(function (el) { rowsSum += parseNum(el.value); });
+    }
+    document.getElementById("totalAmount").textContent = faNum(total.toLocaleString("en-US"));
+    document.getElementById("totalAdvance").textContent = faNum(advance.toLocaleString("en-US"));
+    document.getElementById("totalRows").textContent = faNum(rowsSum.toLocaleString("en-US"));
+    var diff = total - advance - rowsSum;
+    var diffEl = document.getElementById("totalDiff");
+    diffEl.textContent = faNum(diff.toLocaleString("en-US"));
+    diffEl.parentElement.classList.toggle("diff-ok", diff === 0 && total > 0);
+    diffEl.parentElement.classList.toggle("diff-bad", diff !== 0);
+  }
+  form.addEventListener("input", updateTotals);
+
+  // جلوگیری از ارسال دوباره
+  form.addEventListener("submit", function () {
+    var btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.textContent = "در حال ثبت…";
+  });
+
+  syncMethod();
+  updateTotals();
+})();
+</script>
+{% endblock %}

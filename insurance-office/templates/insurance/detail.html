@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}جزئیات بیمه‌گذار {{ record.customer.full_name }}{% endblock %}
+{% block page_title %}جزئیات ثبت بیمه{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>{{ record.insurance_type.name }} — {{ record.customer.full_name }}</h2>
+    <div class="card-actions">
+      <span class="badge {% if record.status == 'cancelled' %}badge-danger{% else %}badge-ok{% endif %}">{{ record.get_status_display }}</span>
+      {% if record.receipts.first %}<a class="btn btn-primary btn-sm" href="{% url 'receipt_print' record.receipts.first.pk %}" target="_blank" rel="noopener">چاپ رسید (A5)</a>{% endif %}
+      <a class="btn btn-ghost btn-sm" href="{% url 'customer_detail' record.customer.pk %}">پرونده بیمه‌گذار</a>
+    </div>
+  </div>
+  <dl class="meta-grid">
+    <div><dt>بیمه‌گذار</dt><dd>{{ record.customer.full_name }} — {{ record.customer.national_code|fa }}</dd></div>
+    <div><dt>گروه / نوع</dt><dd>{{ record.insurance_type.group.name }} — {{ record.insurance_type.name }}</dd></div>
+    <div><dt>شرکت بیمه</dt><dd>{{ record.insurance_company.name|default:"—" }}</dd></div>
+    <div><dt>مبلغ کل</dt><dd>{{ record.amount_rial|rial }}</dd></div>
+    <div><dt>روش پرداخت</dt><dd>{{ record.payment_method_display }}</dd></div>
+    <div><dt>پیش‌پرداخت</dt><dd>{{ record.advance_rial|rial }}</dd></div>
+    <div><dt>تاریخ بیمه</dt><dd>{{ record.insurance_date|jalali }}</dd></div>
+    <div><dt>شماره بیمه‌نامه</dt><dd>{{ record.policy_number|fa|default:"—" }}</dd></div>
+    <div><dt>ثبت‌کننده</dt><dd>{{ record.created_by.display_name }}</dd></div>
+    <div><dt>تاریخ ثبت</dt><dd>{{ record.created_at|jalali_dt }}</dd></div>
+    {% if record.description %}<div class="span-2"><dt>توضیحات</dt><dd>{{ record.description }}</dd></div>{% endif %}
+  </dl>
+  {% if record.insurance_details %}
+  <h4>اطلاعات اختصاصی مورد بیمه</h4>
+  <dl class="meta-grid">
+    {% for key, value in record.insurance_details.items %}
+    <div><dt>{{ key }}</dt><dd>{{ value }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+</section>
+
+{% if record.installments.all %}
+<section class="card">
+  <h3>اقساط و پرداخت‌ها</h3>
+  <table class="table">
+    <thead><tr><th>ردیف</th><th>مبلغ قسط</th><th>سررسید</th><th>پرداخت‌شده</th><th>مانده</th><th>وضعیت</th><th>تاریخچه پرداخت</th></tr></thead>
+    <tbody>
+      {% for inst in record.installments.all %}
+      <tr>
+        <td>{{ inst.sequence|fa }}</td>
+        <td>{{ inst.amount_rial|rial }}</td>
+        <td>{{ inst.due_date|jalali }}</td>
+        <td>{{ inst.paid_rial|rial }}</td>
+        <td>{{ inst.remaining_rial|rial }}</td>
+        <td><span class="badge badge-{{ inst.status_label.1 }}">{{ inst.status_label.0 }}</span></td>
+        <td>
+          {% for pay in inst.payments.all %}
+            <div class="pay-history">
+              {% if pay.kind == 'payment' %}پرداخت{% else %}برگشت{% endif %} {{ pay.amount_rial|rial }} — {{ pay.paid_at|jalali }} — {{ pay.registered_by.display_name }}
+              {% if pay.kind == 'payment' and perms.commitments.can_reverse_payment %}<button type="button" class="btn btn-ghost btn-sm" data-open-reverse data-payment="{{ pay.pk }}" data-approval-required="{% if perms.accounts.can_manage_users %}false{% else %}true{% endif %}">{% if perms.accounts.can_manage_users %}برگشت{% else %}درخواست برگشت{% endif %}</button>{% endif %}
+            </div>
+          {% endfor %}
+          {% if perms.commitments.can_record_payment and inst.remaining_rial > 0 %}
+          <button type="button" class="btn btn-primary btn-sm" data-open-payment data-installment="{{ inst.pk }}" data-remaining="{{ inst.remaining_rial }}">ثبت پرداخت</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if record.cheques.all %}
+<section class="card">
+  <h3>چک‌ها</h3>
+  <table class="table">
+    <thead><tr><th>ردیف</th><th>شناسه صیادی</th><th>بانک</th><th>صادرکننده</th><th>مبلغ</th><th>دریافت</th><th>سررسید</th><th>وضعیت</th><th>تاریخچه</th></tr></thead>
+    <tbody>
+      {% for chq in record.cheques.all %}
+      <tr>
+        <td>{{ chq.sequence|fa }}</td>
+        <td>{{ chq.sayad_id|fa|default:"—" }}</td>
+        <td>{{ chq.bank_name|default:"—" }}</td>
+        <td>{{ chq.issuer_name|default:"—" }}</td>
+        <td>{{ chq.amount_rial|rial }}</td>
+        <td>{{ chq.received_date|jalali }}</td>
+        <td>{{ chq.due_date|jalali }}</td>
+        <td>{{ chq.get_status_display }}</td>
+        <td>
+          {% for ev in chq.events.all %}<div class="pay-history">{{ ev.previous_status }} به {{ ev.new_status }} — {{ ev.effective_at|jalali_dt }} — {{ ev.actor.display_name }}</div>{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if record.guarantees.all %}
+<section class="card">
+  <h3>سفته‌ها و ضمانت‌ها</h3>
+  <table class="table">
+    <thead><tr><th>ردیف</th><th>نوع</th><th>شماره/شناسه</th><th>صادرکننده</th><th>مبلغ</th><th>دریافت</th><th>استرداد</th><th>وضعیت</th></tr></thead>
+    <tbody>
+      {% for grt in record.guarantees.all %}
+      <tr>
+        <td>{{ grt.sequence|fa }}</td>
+        <td>{{ grt.get_guarantee_type_display }}</td>
+        <td>{{ grt.serial_number|fa|default:"—" }}</td>
+        <td>{{ grt.issuer_name|default:"—" }}</td>
+        <td>{{ grt.amount_rial|rial }}</td>
+        <td>{{ grt.received_date|jalali }}</td>
+        <td>{{ grt.returned_date|jalali|default:"—" }}</td>
+        <td>{{ grt.get_status_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if perms.insurance.can_cancel_record and record.status == 'confirmed' %}
+<section class="card danger-zone">
+  <h3>ابطال ثبت</h3>
+  <p class="hint">{% if perms.accounts.can_manage_users %}ابطال ثبت قطعی با علت و ثبت در تاریخچه انجام می‌شود. تعهدات باز حذف نمی‌شوند.{% else %}درخواست شما تا زمان تأیید مدیر، ثبت بیمه را تغییر نمی‌دهد.{% endif %}</p>
+  <form method="post" action="{% url 'record_cancel' record.pk %}" class="form-inline">
+    {% csrf_token %}
+    <input type="hidden" name="idempotency_key" value="{{ cancel_request_key }}">
+    <label class="field grow"><span>علت ابطال *</span><input type="text" name="reason" required></label>
+    <button type="submit" class="btn btn-danger">{% if perms.accounts.can_manage_users %}ابطال ثبت{% else %}ارسال درخواست ابطال{% endif %}</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

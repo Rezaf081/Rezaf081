@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}چک‌ها{% endblock %}
+{% block page_title %}چک‌ها{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>فهرست چک‌ها</h2>
+    <form method="get" class="form-inline list-search" role="search">
+      <label class="field grow"><span>جستجوی بیمه‌گذار</span>
+        <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="کد ملی، نام یا نام خانوادگی">
+      </label>
+      <label class="field"><span>وضعیت</span>
+        <select name="status" onchange="this.form.submit()">
+          <option value="">همه</option>
+          {% for value, label in statuses %}
+          <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-primary" type="submit">جستجو</button>
+      {% if query or status_filter %}<a class="btn btn-ghost" href="{% url 'cheques_list' %}">پاک‌کردن فیلتر</a>{% endif %}
+    </form>
+  </div>
+  <p class="hint">برای محدود کردن فهرست، نام یا کد ملی را جست‌وجو کنید و در صورت نیاز وضعیت چک را انتخاب کنید. تغییر وضعیت کارمند پس از تأیید مدیر اجرا می‌شود.</p>
+  {% if cheques %}
+  <table class="table">
+    <thead><tr><th>بیمه‌گذار</th><th>شناسه صیادی</th><th>بانک</th><th>صادرکننده</th><th>مبلغ</th><th>دریافت</th><th>سررسید</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for chq in cheques %}
+      <tr class="{% if chq.is_overdue %}row-danger{% endif %}">
+        <td><a href="{% url 'customer_detail' chq.insurance_record.customer.pk %}">{{ chq.insurance_record.customer.full_name }}</a></td>
+        <td>{{ chq.sayad_id|fa|default:"—" }}</td>
+        <td>{{ chq.bank_name|default:"—" }}</td>
+        <td>{{ chq.issuer_name|default:"—" }}</td>
+        <td>{{ chq.amount_rial|rial }}</td>
+        <td>{{ chq.received_date|jalali }}</td>
+        <td>{{ chq.due_date|jalali }}{% if chq.is_overdue %} <span class="badge badge-danger">سررسیدگذشته</span>{% endif %}</td>
+        <td>{{ chq.get_status_display }}</td>
+        <td>
+          {% if perms.commitments.can_change_cheque_status %}
+          <button type="button" class="btn btn-ghost btn-sm" data-open-status data-kind="cheque" data-id="{{ chq.pk }}" data-current="{{ chq.status }}" data-approval-required="{% if perms.accounts.can_manage_users %}false{% else %}true{% endif %}">{% if perms.accounts.can_manage_users %}تغییر وضعیت{% else %}درخواست تغییر وضعیت{% endif %}</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">چکی یافت نشد.</div>
+  {% endif %}
+</section>
+{% endblock %}

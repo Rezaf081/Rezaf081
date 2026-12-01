@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}پشتیبان‌گیری{% endblock %}
+{% block page_title %}پشتیبان‌گیری{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+  <div class="card-head"><h2>تنظیمات پشتیبان‌گیری</h2></div>
+  <dl class="meta-grid">
+    <div><dt>آخرین بکاپ موفق</dt><dd>{{ bs.last_success_at|jalali_dt|default:"—" }}</dd></div>
+    <div><dt>اجرای بعدی</dt><dd>{{ bs.next_run_at|jalali_dt|default:"—" }}</dd></div>
+    <div><dt>وضعیت مقصد خارجی</dt><dd>{% if remote_enabled %}پیکربندی شده (انتقال باید جداگانه آزمون شود){% else %}پیکربندی نشده{% endif %}</dd></div>
+  </dl>
+  <form method="post" class="form-stack">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="btn btn-primary">ذخیره تنظیمات</button>
+  </form>
+  <form method="post" action="{% url 'settings_backup_create' %}" class="form-inline" style="margin-top:12px">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">بکاپ دستی همین حالا</button>
+  </form>
+  <p class="hint">بکاپ‌ها به‌صورت snapshot کامل، فشرده و رمزنگاری‌شده ذخیره می‌شوند. پیش‌فرض: هر روز ساعت ۰۳:۰۰ به وقت تهران، نگهداری ۳۰ روز.</p>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>تاریخچه پشتیبان‌گیری</h2></div>
+  {% if history %}
+  <table class="table">
+    <thead><tr><th>شناسه job</th><th>نوع</th><th>وضعیت</th><th>فایل</th><th>حجم</th><th>پایان</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for h in history %}
+      <tr>
+        <td>{{ h.job_id }}</td>
+        <td>{{ h.get_backup_type_display }}</td>
+        <td>{{ h.get_status_display }}{% if h.error_summary %}<div class="hint">{{ h.error_summary }}</div>{% endif %}</td>
+        <td>{{ h.filename|default:"—" }}</td>
+        <td>{% if h.file_size %}{{ h.file_size|num }} بایت{% else %}—{% endif %}</td>
+        <td>{{ h.completed_at|jalali_dt|default:"—" }}</td>
+        <td>
+          {% if h.status == 'success' %}
+          <a class="btn btn-ghost btn-sm" href="{% url 'settings_backup_download' h.pk %}">دانلود</a>
+          <button type="button" class="btn btn-danger btn-sm" data-open-restore data-id="{{ h.pk }}">بررسی بازیابی</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">هنوز بکاپی انجام نشده است.</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}پرونده {{ customer.full_name }}{% endblock %}
+{% block page_title %}پرونده بیمه‌گذار{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>{{ customer.full_name }}</h2>
+    <div class="card-actions">
+      <a class="btn btn-ghost btn-sm" href="{% url 'customer_print' customer.pk %}" target="_blank" rel="noopener">چاپ پرونده (A4)</a>
+      {% if perms.insurance.can_create_record %}<a class="btn btn-primary btn-sm" href="{% url 'insurance_new' %}?national_code={{ customer.national_code }}">ثبت بیمه جدید</a>{% endif %}
+    </div>
+  </div>
+  <dl class="meta-grid">
+    <div><dt>کد ملی</dt><dd>{{ customer.national_code|fa }}</dd></div>
+    <div><dt>شماره همراه</dt><dd>{{ customer.phone|fa|default:"—" }}</dd></div>
+    <div><dt>تعداد ثبت‌های قطعی</dt><dd>{{ summary.records_count|num }}</dd></div>
+    <div><dt>مجموع مبلغ بیمه‌های قطعی</dt><dd>{{ summary.records_total_rial|rial }}</dd></div>
+    <div><dt>اولین ثبت</dt><dd>{{ summary.first_record_at|jalali_dt }}</dd></div>
+    <div><dt>آخرین ثبت</dt><dd>{{ summary.last_record_at|jalali_dt }}</dd></div>
+    <div><dt>اقساط معوق</dt><dd>{% if summary.overdue_count %}<span class="badge badge-danger">{{ summary.overdue_count|num }} قسط — {{ summary.overdue_total_rial|rial }}</span>{% else %}ندارد{% endif %}</dd></div>
+    <div><dt>مانده اقساط سررسیدنشده</dt><dd>{{ summary.upcoming_total_rial|rial }}</dd></div>
+    <div><dt>چک‌های وصول‌نشده</dt><dd>{{ summary.cheques_pending_count|num }} چک — {{ summary.cheques_pending_rial|rial }}{% if summary.cheques_overdue_count %} ({{ summary.cheques_overdue_count|num }} سررسیدگذشته){% endif %}{% if summary.cheques_bounced_count %} — {{ summary.cheques_bounced_count|num }} برگشتی{% endif %}</dd></div>
+    <div><dt>ضمانت‌های نزد دفتر</dt><dd>{{ summary.guarantees_held_count|num }} مورد — {{ summary.guarantees_held_rial|rial }}</dd></div>
+  </dl>
+</section>
+
+{% for rec in records %}
+<section class="card">
+  <div class="card-head">
+    <h3>{{ rec.insurance_type.group.name }} — {{ rec.insurance_type.name }}</h3>
+    <div class="card-actions">
+      <span class="badge {% if rec.status == 'cancelled' %}badge-danger{% else %}badge-ok{% endif %}">{{ rec.get_status_display }}</span>
+      <a class="btn btn-ghost btn-sm" href="{% url 'record_detail' rec.pk %}">جزئیات</a>
+      {% if rec.receipts.first %}<a class="btn btn-ghost btn-sm" href="{% url 'receipt_print' rec.receipts.first.pk %}" target="_blank" rel="noopener">رسید</a>{% endif %}
+    </div>
+  </div>
+  <dl class="meta-grid">
+    <div><dt>شرکت بیمه</dt><dd>{{ rec.insurance_company.name|default:"—" }}</dd></div>
+    <div><dt>مبلغ کل</dt><dd>{{ rec.amount_rial|rial }}</dd></div>
+    <div><dt>روش پرداخت</dt><dd>{{ rec.payment_method_display }}</dd></div>
+    <div><dt>پیش‌پرداخت</dt><dd>{{ rec.advance_rial|rial }}</dd></div>
+    <div><dt>تاریخ بیمه</dt><dd>{{ rec.insurance_date|jalali }}</dd></div>
+    <div><dt>شماره بیمه‌نامه</dt><dd>{{ rec.policy_number|fa|default:"—" }}</dd></div>
+    <div><dt>ثبت‌کننده</dt><dd>{{ rec.created_by.display_name }}</dd></div>
+    <div><dt>تاریخ ثبت</dt><dd>{{ rec.created_at|jalali_dt }}</dd></div>
+  </dl>
+
+  {% if rec.installments.all %}
+  <h4>اقساط</h4>
+  <table class="table">
+    <thead><tr><th>ردیف</th><th>مبلغ قسط</th><th>سررسید</th><th>پرداخت‌شده</th><th>مانده</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for inst in rec.installments.all %}
+      <tr>
+        <td>{{ inst.sequence|fa }}</td>
+        <td>{{ inst.amount_rial|rial }}</td>
+        <td>{{ inst.due_date|jalali }}</td>
+        <td>{{ inst.paid_rial|rial }}</td>
+        <td>{{ inst.remaining_rial|rial }}</td>
+        <td><span class="badge badge-{{ inst.status_label.1 }}">{{ inst.status_label.0 }}</span></td>
+        <td>
+          {% if perms.commitments.can_record_payment and inst.remaining_rial > 0 %}
+          <button type="button" class="btn btn-primary btn-sm" data-open-payment data-installment="{{ inst.pk }}" data-remaining="{{ inst.remaining_rial }}">ثبت پرداخت</button>
+          {% endif %}
+          {% for pay in inst.payments.all %}
+            {% if pay.kind == 'payment' and perms.commitments.can_reverse_payment %}
+            <button type="button" class="btn btn-ghost btn-sm" data-open-reverse data-payment="{{ pay.pk }}" data-approval-required="{% if perms.accounts.can_manage_users %}false{% else %}true{% endif %}">{% if perms.accounts.can_manage_users %}برگشت{% else %}درخواست برگشت{% endif %}</button>
+            {% endif %}
+          {% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if rec.cheques.all %}
+  <h4>چک‌ها</h4>
+  <table class="table">
+    <thead><tr><th>ردیف</th><th>شناسه صیادی</th><th>بانک</th><th>صادرکننده</th><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead>
+    <tbody>
+      {% for chq in rec.cheques.all %}
+      <tr>
+        <td>{{ chq.sequence|fa }}</td>
+        <td>{{ chq.sayad_id|fa|default:"—" }}</td>
+        <td>{{ chq.bank_name|default:"—" }}</td>
+        <td>{{ chq.issuer_name|default:"—" }}</td>
+        <td>{{ chq.amount_rial|rial }}</td>
+        <td>{{ chq.due_date|jalali }}</td>
+        <td>{{ chq.get_status_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if rec.guarantees.all %}
+  <h4>سفته‌ها و ضمانت‌ها</h4>
+  <table class="table">
+    <thead><tr><th>ردیف</th><th>نوع</th><th>شماره/شناسه</th><th>صادرکننده</th><th>مبلغ</th><th>تاریخ دریافت</th><th>وضعیت</th></tr></thead>
+    <tbody>
+      {% for grt in rec.guarantees.all %}
+      <tr>
+        <td>{{ grt.sequence|fa }}</td>
+        <td>{{ grt.get_guarantee_type_display }}</td>
+        <td>{{ grt.serial_number|fa|default:"—" }}</td>
+        <td>{{ grt.issuer_name|default:"—" }}</td>
+        <td>{{ grt.amount_rial|rial }}</td>
+        <td>{{ grt.received_date|jalali }}</td>
+        <td>{{ grt.get_status_display }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% empty %}
+<div class="empty-state">هنوز ثبتی برای این بیمه‌گذار وجود ندارد.</div>
+{% endfor %}
+{% endblock %}

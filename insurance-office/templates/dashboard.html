@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}داشبورد{% endblock %}
+{% block page_title %}داشبورد{% endblock %}
+
+{% block content %}
+<div class="dashboard-layout">
+  <div class="dashboard-primary">
+    <section class="dashboard-hero" aria-labelledby="dashboardGreeting">
+      <div class="hero-copy">
+        <div class="hero-kicker"><span class="hero-kicker-dot"></span> پنل مدیریت نمایندگی</div>
+        <h1 id="dashboardGreeting">سلام، {{ user.display_name }}</h1>
+        <p>نمای کلی عملیات دفتر و آخرین ثبت‌های بیمه‌گذاران</p>
+        <div class="hero-meta">
+          <span class="hero-date">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17"/></svg>
+            امروز {{ today_jalali }}
+          </span>
+          <span class="hero-live"><i></i> اطلاعات سامانه به‌روز است</span>
+        </div>
+        <div class="hero-actions">
+          {% if perms.insurance.can_create_record %}
+          <a class="btn btn-hero-primary" href="{% url 'insurance_new' %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+            ثبت بیمه جدید
+          </a>
+          {% endif %}
+          <a class="btn btn-hero-ghost" href="{% url 'customer_lookup_page' %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.5 4.5"/></svg>
+            جستجوی بیمه‌گذار
+          </a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true"></div>
+    </section>
+
+    <section class="stat-row" data-rt="dashboard-stats" aria-label="آمار دفتر">
+      <article class="stat-card stat-customers">
+        <span class="stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.3"/><path d="M3.5 19.5v-1.2a5.5 5.5 0 0 1 5.5-5.5h1a5.5 5.5 0 0 1 5.5 5.5v1.2M16 5.2a3.3 3.3 0 0 1 0 6.2m2.2 2.1a5.2 5.2 0 0 1 2.3 4.4v1.1"/></svg>
+        </span>
+        <span class="stat-label">بیمه‌گذاران</span>
+        <strong class="stat-value">{{ stats.customers_count|num }}</strong>
+        <span class="stat-foot">تعداد پرونده‌های مشتریان</span>
+      </article>
+      <article class="stat-card stat-today">
+        <span class="stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9h17M8 13h3M8 16h7"/></svg>
+        </span>
+        <span class="stat-label">ثبت‌های امروز</span>
+        <strong class="stat-value">{{ stats.records_today|num }}</strong>
+        <span class="stat-foot">ثبت قطعی در امروز</span>
+      </article>
+      <article class="stat-card stat-total">
+        <span class="stat-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 18V6A1.5 1.5 0 0 1 5 4.5Z"/><path d="M7.5 9h9M7.5 13h5M7.5 16.5h7"/></svg>
+        </span>
+        <span class="stat-label">کل ثبت‌های قطعی</span>
+        <strong class="stat-value">{{ stats.records_total|num }}</strong>
+        <span class="stat-foot">مجموع ثبت‌های تأییدشده</span>
+      </article>
+    </section>
+
+    <section class="card latest-card" data-rt="dashboard-latest">
+      <div class="card-head latest-head">
+        <div>
+          <span class="section-kicker">فعالیت‌های اخیر</span>
+          <h2>آخرین ثبت‌ها</h2>
+        </div>
+        {% if latest %}<span class="latest-count">{{ latest|length|num }} مورد</span>{% endif %}
+      </div>
+      {% if latest %}
+      <div class="table-wrap">
+        <table class="table dashboard-table">
+          <thead><tr><th>بیمه‌گذار</th><th>نوع بیمه</th><th>مبلغ کل</th><th>روش پرداخت</th><th>تاریخ ثبت</th><th></th></tr></thead>
+          <tbody>
+            {% for rec in latest %}
+            <tr>
+              <td><a class="customer-link" href="{% url 'customer_detail' rec.customer.pk %}">{{ rec.customer.full_name }}</a></td>
+              <td>{{ rec.insurance_type.name }}</td>
+              <td class="money-cell">{{ rec.amount_rial|rial }}</td>
+              <td><span class="method-pill">{{ rec.payment_method_display }}</span></td>
+              <td class="date-cell">{{ rec.created_at|jalali_dt }}</td>
+              <td><a class="table-action" href="{% url 'record_detail' rec.pk %}" aria-label="جزئیات بیمه‌گذار {{ rec.customer.full_name }}">جزئیات <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state dashboard-empty">
+        <span class="empty-illustration" aria-hidden="true">
+          <svg viewBox="0 0 72 72"><rect x="13" y="11" width="46" height="50" rx="10"/><path d="M25 27h22M25 36h22M25 45h12"/><circle cx="53" cy="52" r="11"/><path d="m49 52 3 3 5-6"/></svg>
+        </span>
+        <strong>هنوز ثبتی انجام نشده است</strong>
+        <span>پس از ثبت اولین بیمه، خلاصهٔ آن اینجا نمایش داده می‌شود.</span>
+        {% if perms.insurance.can_create_record %}<a class="empty-action" href="{% url 'insurance_new' %}">شروع ثبت بیمه <svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>{% endif %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="dashboard-side">
+    <a href="{% url 'installments_overdue' %}" class="alarm-card {% if stats.overdue_count %}has-overdue{% endif %}" id="overdueAlarm" data-rt="alarm">
+      {% include "partials/alarm.html" with summary=stats %}
+    </a>
+    <section class="quick-panel">
+      <div class="quick-panel-head">
+        <span class="section-kicker">میانبرها</span>
+        <h2>دسترسی سریع</h2>
+      </div>
+      {% if perms.insurance.can_create_record %}
+      <a class="quick-link" href="{% url 'insurance_new' %}">
+        <span class="quick-link-icon quick-link-add" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>
+        <span><strong>ثبت بیمه جدید</strong><small>ایجاد ثبت و پروندهٔ بیمه‌گذار</small></span>
+        <svg class="quick-arrow action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      {% endif %}
+      <a class="quick-link" href="{% url 'customer_lookup_page' %}">
+        <span class="quick-link-icon quick-link-search" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m16 16 4.5 4.5"/></svg></span>
+        <span><strong>جستجوی بیمه‌گذار</strong><small>یافتن پرونده با کد ملی</small></span>
+        <svg class="quick-arrow action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+      <a class="quick-link" href="{% url 'reports_index' %}">
+        <span class="quick-link-icon quick-link-report" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19.5V12M10 19.5V5M16 19.5V9M22 19.5V3"/></svg></span>
+        <span><strong>گزارش‌گیری</strong><small>نمایش و دریافت گزارش‌های دفتر</small></span>
+        <svg class="quick-arrow action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </section>
+
+    {% if perms.accounts.can_manage_users %}
+    <section class="approved-shortcut" aria-labelledby="approvedShortcutTitle">
+      <div class="approved-shortcut-head">
+        <div><span class="section-kicker">میانبر مدیر</span><h2 id="approvedShortcutTitle">درخواست‌های تأییدشده</h2></div>
+        <span class="approved-count">{{ approved_requests_count|num }}</span>
+      </div>
+      {% if approved_requests %}
+        <ul class="approved-list">
+          {% for item in approved_requests %}
+          <li>
+            <a href="{% url 'approval_inbox' %}?status=approved" aria-label="مشاهده درخواست‌های تأییدشده">
+              <span class="approved-check" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></span>
+              <span class="approved-copy"><strong>{{ item.get_action_display }}</strong><small>{{ item.requested_by.display_name }} · {{ item.reviewed_at|jalali_dt }}</small></span>
+              <svg class="approved-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="approved-empty">درخواست تأییدشده‌ای برای نمایش نیست.</p>
+      {% endif %}
+      <a class="approved-all" href="{% url 'approval_inbox' %}?status=approved">نمایش همهٔ درخواست‌های تأییدشده</a>
+    </section>
+    {% endif %}
+
+    <section class="office-note">
+      <span class="office-note-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.4c0 4.2-2.8 7.5-7 9.1-4.2-1.6-7-4.9-7-9.1V6l7-2.5Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+      <div><strong>دفتر بیمهٔ شما</strong><span>ثبت‌ها و تعهدات در یک نمای یکپارچه</span></div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}اقساط معوق{% endblock %}
+{% block page_title %}اقساط معوق{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>لیست بدهکاران</h2>
+    <div class="card-actions">
+      <a class="btn btn-ghost btn-sm" href="{% url 'installments_overdue_print' %}{% if query %}?q={{ query|urlencode }}{% endif %}" target="_blank" rel="noopener">چاپ لیست (A4)</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'reports_export' %}?kind=overdue">خروجی Excel</a>
+    </div>
+  </div>
+  <form method="get" class="form-inline list-search" role="search">
+    <label class="field grow"><span>جستجوی بیمه‌گذار</span>
+      <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="کد ملی، نام یا نام خانوادگی">
+    </label>
+    <button class="btn btn-primary" type="submit">جستجو</button>
+    {% if query %}<a class="btn btn-ghost" href="{% url 'installments_overdue' %}">پاک‌کردن</a>{% endif %}
+  </form>
+  <p class="hint">این فهرست فقط قسط‌هایی را نشان می‌دهد که سررسیدشان گذشته و هنوز مانده دارند. مبلغ باقی‌مانده را پیش از ثبت پرداخت بررسی کنید.</p>
+  <dl class="meta-grid">
+    <div><dt>تعداد افراد بدهکار</dt><dd>{{ summary.debtors|num }} نفر</dd></div>
+    <div><dt>تعداد اقساط معوق</dt><dd>{{ summary.count|num }}</dd></div>
+    <div><dt>جمع مانده معوق</dt><dd>{{ summary.total_remaining_rial|rial }}</dd></div>
+  </dl>
+
+  {% if items %}
+  <div data-rt="overdue">
+  {% for customer_id, insts in grouped.items %}
+    <h3>{{ insts.0.insurance_record.customer.full_name }} — {{ insts.0.insurance_record.customer.national_code|fa }}</h3>
+    <table class="table">
+      <thead><tr><th>نوع بیمه</th><th>شرکت</th><th>سررسید</th><th>مبلغ قسط</th><th>پرداخت‌شده</th><th>مانده معوق</th><th>روز تأخیر</th><th>عملیات</th></tr></thead>
+      <tbody>
+        {% for inst in insts %}
+        <tr>
+          <td>{{ inst.insurance_record.insurance_type.name }}</td>
+          <td>{{ inst.insurance_record.insurance_company.name|default:"—" }}</td>
+          <td>{{ inst.due_date|jalali }}</td>
+          <td>{{ inst.amount_rial|rial }}</td>
+          <td>{{ inst.paid_rial|rial }}</td>
+          <td><strong>{{ inst.remaining_rial|rial }}</strong></td>
+          <td>{{ inst.days_overdue|num }}</td>
+          <td>
+            <a class="btn btn-ghost btn-sm" href="{% url 'customer_detail' inst.insurance_record.customer.pk %}">پرونده</a>
+            {% if perms.commitments.can_record_payment %}
+            <button type="button" class="btn btn-primary btn-sm" data-open-payment data-installment="{{ inst.pk }}" data-remaining="{{ inst.remaining_rial }}">ثبت پرداخت</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">قسط معوقی وجود ندارد.</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+  <h2>{{ title }}</h2>
+  <p class="hint">سطح دسترسی مشخص می‌کند این حساب چه کارهایی در سامانه می‌تواند انجام دهد. برای هر کاربر فقط یک نقش انتخاب کنید.</p>
+  <form method="post" class="form-stack" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+      <div class="field form-field{% if field.name == 'role' %} role-field{% endif %}">
+        <label for="{{ field.id_for_label }}"><strong>{{ field.label }}</strong></label>
+        {{ field }}
+        {% if field.help_text %}<small class="hint">{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">ذخیره کاربر و دسترسی</button>
+      <a class="btn btn-ghost" href="{% url 'settings_users' %}">بازگشت به فهرست</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

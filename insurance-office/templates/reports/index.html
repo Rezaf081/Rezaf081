@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}گزارش‌گیری{% endblock %}
+{% block page_title %}گزارش‌گیری{% endblock %}
+
+{% block content %}
+<div class="stat-row">
+  <div class="stat-card"><span class="stat-label">ثبت امروز</span><span class="stat-value">{{ records_today|num }}</span></div>
+  <div class="stat-card"><span class="stat-label">اقساط معوق</span><span class="stat-value">{{ overdue.count|num }}</span></div>
+  <div class="stat-card"><span class="stat-label">چک‌های در انتظار</span><span class="stat-value">{{ cheques_pending|num }}</span></div>
+  <div class="stat-card"><span class="stat-label">چک‌های برگشتی</span><span class="stat-value">{{ cheques_bounced|num }}</span></div>
+  <div class="stat-card"><span class="stat-label">ضمانت‌های نزد دفتر</span><span class="stat-value">{{ guarantees_held|num }}</span></div>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>سررسیدهای نزدیک (۷ روز آینده)</h2></div>
+  {% if upcoming %}
+  <table class="table">
+    <thead><tr><th>بیمه‌گذار</th><th>نوع بیمه</th><th>سررسید</th><th>مانده</th><th></th></tr></thead>
+    <tbody>
+      {% for inst in upcoming %}
+      <tr>
+        <td>{{ inst.insurance_record.customer.full_name }}</td>
+        <td>{{ inst.insurance_record.insurance_type.name }}</td>
+        <td>{{ inst.due_date|jalali }}</td>
+        <td>{{ inst.remaining_rial|rial }}</td>
+        <td><a class="btn btn-ghost btn-sm" href="{% url 'customer_detail' inst.insurance_record.customer.pk %}">پرونده</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">سررسید نزدیکی وجود ندارد.</div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>گزارش ثبت‌ها</h2>
+    <div class="card-actions">
+      <a class="btn btn-ghost btn-sm" href="{% url 'reports_records' %}">مشاهده گزارش ثبت‌ها</a>
+      <a class="btn btn-ghost btn-sm" href="{% url 'reports_export' %}?kind=records">خروجی Excel ثبت‌ها</a>
+    </div>
+  </div>
+  <p class="hint">جمع مبالغ بیمه در گزارش‌ها، «مبلغ ثبت‌شده» است و به‌معنای فروش، سود یا دریافت قطعی نیست.</p>
+</section>
+{% endblock %}

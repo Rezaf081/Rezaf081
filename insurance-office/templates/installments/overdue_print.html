@@ -1,0 +1,49 @@
+{% load core_tags %}<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>لیست بدهکاران</title>
+<style>
+  body { font-family: Tahoma, sans-serif; font-size: 12px; color: #000; }
+  @page { size: A4; margin: 12mm; }
+  h1 { font-size: 16px; text-align: center; }
+  .meta { text-align: center; margin-bottom: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid #999; padding: 4px 6px; text-align: right; }
+  th { background: #eee; }
+  .total { margin-top: 10px; font-weight: bold; }
+  .no-print { text-align: center; margin: 10px; }
+  @media print { .no-print { display: none; } }
+</style>
+</head>
+<body>
+<div class="no-print"><button onclick="window.print()">چاپ</button></div>
+<h1>{{ office.name|default:"دفتر بیمه" }} — لیست بدهکاران (اقساط معوق)</h1>
+<p class="meta">تاریخ گزارش: {{ summary.total_remaining_rial|rial }} مانده — {{ summary.debtors|num }} نفر بدهکار — {{ summary.count|num }} قسط معوق</p>
+{% if items %}
+<table>
+  <thead><tr><th>ردیف</th><th>نام بیمه‌گذار</th><th>کد ملی</th><th>تماس</th><th>نوع بیمه</th><th>شرکت</th><th>سررسید</th><th>مبلغ قسط</th><th>پرداخت‌شده</th><th>مانده</th><th>روز تأخیر</th></tr></thead>
+  <tbody>
+    {% for inst in items %}
+    <tr>
+      <td>{{ forloop.counter|fa }}</td>
+      <td>{{ inst.insurance_record.customer.full_name }}</td>
+      <td>{{ inst.insurance_record.customer.national_code|fa }}</td>
+      <td>{{ inst.insurance_record.customer.phone|fa|default:"—" }}</td>
+      <td>{{ inst.insurance_record.insurance_type.name }}</td>
+      <td>{{ inst.insurance_record.insurance_company.name|default:"—" }}</td>
+      <td>{{ inst.due_date|jalali }}</td>
+      <td>{{ inst.amount_rial|rial }}</td>
+      <td>{{ inst.paid_rial|rial }}</td>
+      <td>{{ inst.remaining_rial|rial }}</td>
+      <td>{{ inst.days_overdue|num }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="total">جمع مانده معوق: {{ summary.total_remaining_rial|rial }} — تعداد افراد بدهکار: {{ summary.debtors|num }} نفر</p>
+{% else %}
+<p class="meta">قسط معوقی وجود ندارد.</p>
+{% endif %}
+</body>
+</html>

@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}کاربران و سطح دسترسی{% endblock %}
+{% block page_title %}کاربران و سطح دسترسی{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>کاربران سامانه</h2>
+      <p class="hint">از این صفحه حساب کارمندان را بسازید، سطح دسترسی‌شان را تغییر دهید یا حساب را غیرفعال کنید.</p>
+    </div>
+    <a class="btn btn-primary btn-sm" href="{% url 'settings_user_new' %}">ساخت کاربر</a>
+  </div>
+  {% if users %}
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>نام کاربری</th><th>نام و نام خانوادگی</th><th>سمت</th><th>سطح دسترسی</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for u in users %}
+      <tr>
+        <td>{{ u.username }}</td>
+        <td>{{ u.display_name }}</td>
+        <td>{{ u.job_title|default:"—" }}</td>
+        <td>
+          {% for g in u.groups.all %}<span class="badge">{{ g.name }}</span>{% empty %}<span class="hint">تعیین نشده</span>{% endfor %}
+          {% if u.is_superuser %}<span class="badge badge-danger">مدیر کل سیستم</span>{% endif %}
+        </td>
+        <td>{% if u.is_active %}<span class="badge badge-ok">فعال</span>{% else %}<span class="badge badge-danger">غیرفعال</span>{% endif %}</td>
+        <td>
+          <a class="btn btn-ghost btn-sm" href="{% url 'settings_user_edit' u.pk %}">ویرایش / سطح دسترسی</a>
+          {% if u != request.user and not u.is_superuser %}
+          <form method="post" action="{% url 'settings_user_toggle' u.pk %}" class="inline-form">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-ghost btn-sm">{% if u.is_active %}غیرفعال‌سازی{% else %}فعال‌سازی{% endif %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <div class="empty-state">هنوز کاربری ساخته نشده است.</div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>معنی سطوح دسترسی</h2></div>
+  <ul class="role-guide">
+    <li><strong>مدیر دفتر</strong> — مدیریت کاربران و تنظیمات، ثبت و اصلاح‌های مجاز، گزارش‌ها و پشتیبان‌گیری.</li>
+    <li><strong>کارمند</strong> — کارهای روزمره‌ی ثبت بیمه و پیگیری تعهدات؛ بدون مدیریت کاربران و بکاپ.</li>
+    <li><strong>مشاهده‌گر</strong> — مشاهده و گزارش‌گیری؛ بدون ایجاد یا تغییر اطلاعات.</li>
+  </ul>
+  <p class="hint">برای جلوگیری از جمع‌شدن ناخواسته‌ی مجوزها، هر حساب فقط یک نقش از این فهرست می‌گیرد. غیرفعال‌سازی حساب سوابق ثبت‌شده را حذف نمی‌کند.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}درخواست‌های تأیید{% endblock %}
+{% block page_title %}درخواست‌های تأیید{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>درخواست‌های کارمندان</h2>
+    <span class="badge {% if pending_count %}badge-warn{% else %}badge-ok{% endif %}">{{ pending_count|num }} در انتظار بررسی</span>
+  </div>
+  <form method="get" class="form-inline list-search">
+    <label class="field"><span>وضعیت</span>
+      <select name="status" onchange="this.form.submit()">
+        {% for value, label in statuses %}
+        <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">نمایش</button>
+  </form>
+  <p class="hint">«تأیید و اجرا» عملیات درخواستی را روی پرونده اعمال می‌کند؛ «رد درخواست» هیچ تغییری در پرونده ایجاد نمی‌کند.</p>
+
+  {% if approval_requests %}
+    {% for item in approval_requests %}
+    <article class="card approval-card">
+      <div class="card-head">
+        <div>
+          <h3>{{ item.get_action_display }}</h3>
+          <p class="hint">{{ item.summary }}</p>
+        </div>
+        <span class="badge {% if item.status == 'pending' %}badge-warn{% elif item.status == 'approved' %}badge-ok{% else %}badge-danger{% endif %}">{{ item.get_status_display }}</span>
+      </div>
+      <div class="approval-reason" role="note">
+        <strong>علت درخواست کارمند</strong>
+        {% if item.payload.reason %}<p>{{ item.payload.reason }}</p>
+        {% elif item.payload.description %}<p>{{ item.payload.description }}</p>
+        {% else %}<p class="approval-reason-missing">برای این درخواست علت ثبت نشده است.</p>{% endif %}
+      </div>
+      <dl class="meta-grid approval-meta">
+        <div><dt>درخواست‌کننده</dt><dd>{{ item.requested_by.display_name }}</dd></div>
+        <div><dt>زمان درخواست</dt><dd>{{ item.created_at|jalali_dt }}</dd></div>
+        {% if item.reviewed_by %}<div><dt>بررسی‌کننده</dt><dd>{{ item.reviewed_by.display_name }}</dd></div>{% endif %}
+        {% if item.review_note %}<div class="span-2"><dt>یادداشت مدیر</dt><dd>{{ item.review_note }}</dd></div>{% endif %}
+      </dl>
+      {% if item.status == 'pending' %}
+      <div class="approval-actions">
+        <form method="post" action="{% url 'approval_approve' item.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-primary">تأیید و اجرا</button>
+        </form>
+        <form method="post" action="{% url 'approval_reject' item.pk %}" class="approval-reject-form">
+          {% csrf_token %}
+          <label class="field"><span>علت رد (اختیاری)</span><input type="text" name="review_note" maxlength="300"></label>
+          <button type="submit" class="btn btn-danger">رد درخواست</button>
+        </form>
+      </div>
+      {% endif %}
+    </article>
+    {% endfor %}
+  {% else %}
+    <div class="empty-state">درخواستی با این وضعیت وجود ندارد.</div>
+  {% endif %}
+</section>
+{% endblock %}

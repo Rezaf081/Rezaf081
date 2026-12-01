@@ -1,0 +1,92 @@
+{% load core_tags %}<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>رسید ثبت بیمه {{ snapshot.customer.first_name }} {{ snapshot.customer.last_name }}</title>
+<style>
+  body { font-family: Tahoma, sans-serif; font-size: 12px; color: #000; margin: 0; padding: 10px; }
+  @page { size: A5 landscape; margin: 8mm; }
+  .receipt { max-width: 700px; margin: 0 auto; border: 1px solid #333; padding: 12px; }
+  h1 { font-size: 15px; text-align: center; margin: 4px 0; }
+  .office { text-align: center; font-weight: bold; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  th, td { border: 1px solid #999; padding: 3px 6px; text-align: right; }
+  th { background: #eee; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .meta div { min-width: 180px; }
+  .signatures { display: flex; justify-content: space-between; margin-top: 30px; }
+  .signatures div { border-top: 1px solid #000; padding-top: 4px; min-width: 150px; text-align: center; }
+  .no-print { text-align: center; margin: 10px; }
+  .note { font-size: 10px; color: #444; }
+  @media print { .no-print { display: none; } }
+</style>
+</head>
+<body>
+<div class="no-print"><button onclick="window.print()">چاپ رسید</button></div>
+<div class="receipt">
+  <div class="office">{{ office.name|default:"دفتر بیمه" }}</div>
+  <h1>رسید ثبت بیمه</h1>
+  <div class="meta">
+    <div>شماره رسید: {{ snapshot.receipt_number|fa }}</div>
+    <div>تاریخ ثبت: {{ receipt.issued_at|jalali_dt }}</div>
+    <div>نسخه رسید: {{ receipt.version|fa }}</div>
+  </div>
+  <hr>
+  <div class="meta">
+    <div>بیمه‌گذار: {{ snapshot.customer.first_name }} {{ snapshot.customer.last_name }}</div>
+    <div>کد ملی: {{ snapshot.customer.national_code|fa }}</div>
+    <div>شماره تماس: {{ snapshot.customer.phone|fa|default:"—" }}</div>
+    <div>گروه/نوع بیمه: {{ snapshot.group_name }} — {{ snapshot.type_name }}</div>
+    <div>شرکت بیمه: {{ snapshot.company_name|default:"—" }}</div>
+    <div>شماره بیمه‌نامه: {{ snapshot.policy_number|fa|default:"—" }}</div>
+    <div>تاریخ بیمه: {{ snapshot.insurance_date }}</div>
+    <div>مبلغ کل: {{ snapshot.amount_rial|rial }}</div>
+    <div>روش پرداخت: {% if snapshot.payment_method == 'cash' %}نقدی{% elif snapshot.payment_method == 'installment' %}قسطی{% else %}چک{% endif %}</div>
+    <div>پیش‌پرداخت تأییدشده: {{ snapshot.advance_rial|rial }}</div>
+  </div>
+
+  {% if snapshot.installments %}
+  <h3>اقساط</h3>
+  <table>
+    <thead><tr><th>ردیف</th><th>مبلغ قسط</th><th>تاریخ سررسید</th><th>توضیح</th></tr></thead>
+    <tbody>
+      {% for inst in snapshot.installments %}
+      <tr><td>{{ inst.sequence|fa }}</td><td>{{ inst.amount_rial|rial }}</td><td>{{ inst.due_date }}</td><td>{{ inst.description }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if snapshot.cheques %}
+  <h3>چک‌ها</h3>
+  <table>
+    <thead><tr><th>ردیف</th><th>شناسه صیادی</th><th>بانک</th><th>صادرکننده</th><th>مبلغ</th><th>تاریخ دریافت</th><th>تاریخ سررسید</th></tr></thead>
+    <tbody>
+      {% for chq in snapshot.cheques %}
+      <tr><td>{{ chq.sequence|fa }}</td><td>{{ chq.sayad_id|fa|default:"—" }}</td><td>{{ chq.bank_name|default:"—" }}</td><td>{{ chq.issuer_name|default:"—" }}</td><td>{{ chq.amount_rial|rial }}</td><td>{{ chq.received_date }}</td><td>{{ chq.due_date }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if snapshot.guarantees %}
+  <h3>سفته‌ها و ضمانت‌های دریافتی</h3>
+  <table>
+    <thead><tr><th>ردیف</th><th>نوع</th><th>شماره/شناسه</th><th>صادرکننده</th><th>مبلغ</th><th>تاریخ دریافت</th></tr></thead>
+    <tbody>
+      {% for grt in snapshot.guarantees %}
+      <tr><td>{{ grt.sequence|fa }}</td><td>{% if grt.type == 'promissory_note' %}سفته{% else %}چک ضمانت{% endif %}</td><td>{{ grt.serial_number|fa|default:"—" }}</td><td>{{ grt.issuer_name|default:"—" }}</td><td>{{ grt.amount_rial|rial }}</td><td>{{ grt.received_date }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if snapshot.description %}<p>توضیحات: {{ snapshot.description }}</p>{% endif %}
+  <p class="note">این رسید، رسید ثبت داخلی دفتر است و جایگزین بیمه‌نامه رسمی یا رسید بانکی نیست.</p>
+  <div class="signatures">
+    <div>امضای بیمه‌گذار</div>
+    <div>مهر و امضای دفتر — {{ snapshot.created_by }}</div>
+  </div>
+</div>
+</body>
+</html>

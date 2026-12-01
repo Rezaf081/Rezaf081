@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}شرکت‌های بیمه{% endblock %}
+{% block page_title %}مدیریت شرکت‌های بیمه{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head"><h2>شرکت‌های بیمه</h2></div>
+  <form method="post" class="form-inline">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <label class="field"><span>نام شرکت</span><input type="text" name="name" required></label>
+    <button type="submit" class="btn btn-primary">افزودن</button>
+  </form>
+  <table class="table">
+    <thead><tr><th>نام شرکت</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for c in companies %}
+      <tr>
+        <td>{{ c.name }}</td>
+        <td>{% if c.is_active %}<span class="badge badge-ok">فعال</span>{% else %}<span class="badge badge-danger">غیرفعال</span>{% endif %}</td>
+        <td>
+          <form method="post" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle">
+            <input type="hidden" name="pk" value="{{ c.pk }}">
+            <button type="submit" class="btn btn-ghost btn-sm">{% if c.is_active %}غیرفعال{% else %}فعال{% endif %}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

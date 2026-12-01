@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}گزارش ثبت‌ها{% endblock %}
+{% block page_title %}گزارش ثبت‌ها{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form method="get" class="form-inline">
+    <label class="field"><span>از تاریخ (شمسی)</span><input type="text" name="from" class="jalali-input" value="{{ from_date }}"></label>
+    <label class="field"><span>تا تاریخ (شمسی)</span><input type="text" name="to" class="jalali-input" value="{{ to_date }}"></label>
+    <label class="field"><span>نوع بیمه</span>
+      <select name="type">
+        <option value="">همه</option>
+        {% for t in types %}<option value="{{ t.pk }}" {% if type_id == t.pk|stringformat:'s' %}selected{% endif %}>{{ t.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">نمایش</button>
+  </form>
+  <p class="hint">جمع مبلغ ثبت‌های قطعی: {{ total_rial|rial }} ({{ records|length|num }} ثبت)</p>
+  {% if records %}
+  <table class="table">
+    <thead><tr><th>بیمه‌گذار</th><th>کد ملی</th><th>نوع بیمه</th><th>شرکت</th><th>مبلغ کل</th><th>روش پرداخت</th><th>تاریخ ثبت</th></tr></thead>
+    <tbody>
+      {% for rec in records %}
+      <tr>
+        <td><a href="{% url 'customer_detail' rec.customer.pk %}">{{ rec.customer.full_name }}</a></td>
+        <td>{{ rec.customer.national_code|fa }}</td>
+        <td>{{ rec.insurance_type.name }}</td>
+        <td>{{ rec.insurance_company.name|default:"—" }}</td>
+        <td>{{ rec.amount_rial|rial }}</td>
+        <td>{{ rec.payment_method_display }}</td>
+        <td>{{ rec.created_at|jalali_dt }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">ثبتی در این بازه یافت نشد.</div>
+  {% endif %}
+</section>
+{% endblock %}

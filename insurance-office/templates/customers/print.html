@@ -1,0 +1,76 @@
+{% load core_tags %}<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>پرونده {{ customer.full_name }}</title>
+<style>
+  body { font-family: Tahoma, sans-serif; font-size: 12px; color: #000; }
+  @page { size: A4; margin: 12mm; }
+  h1 { font-size: 16px; text-align: center; }
+  h2 { font-size: 13px; border-bottom: 1px solid #333; padding-bottom: 4px; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+  th, td { border: 1px solid #999; padding: 4px 6px; text-align: right; }
+  th { background: #eee; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 24px; }
+  .no-print { text-align: center; margin: 10px; }
+  @media print { .no-print { display: none; } }
+</style>
+</head>
+<body>
+<div class="no-print"><button onclick="window.print()">چاپ پرونده</button></div>
+<h1>{{ office.name|default:"دفتر بیمه" }} — پرونده بیمه‌گذار</h1>
+<div class="meta">
+  <span>نام: {{ customer.full_name }}</span>
+  <span>کد ملی: {{ customer.national_code|fa }}</span>
+  <span>شماره همراه: {{ customer.phone|fa|default:"—" }}</span>
+  <span>تعداد ثبت‌های قطعی: {{ summary.records_count|num }}</span>
+  <span>مجموع مبلغ بیمه‌های قطعی: {{ summary.records_total_rial|rial }}</span>
+  <span>اقساط معوق: {{ summary.overdue_count|num }} قسط — {{ summary.overdue_total_rial|rial }}</span>
+  <span>ضمانت‌های نزد دفتر: {{ summary.guarantees_held_count|num }} مورد — {{ summary.guarantees_held_rial|rial }}</span>
+</div>
+
+{% for rec in records %}
+<h2>{{ rec.insurance_type.group.name }} — {{ rec.insurance_type.name }} — {{ rec.get_status_display }}</h2>
+<div class="meta">
+  <span>شرکت: {{ rec.insurance_company.name|default:"—" }}</span>
+  <span>مبلغ کل: {{ rec.amount_rial|rial }}</span>
+  <span>روش پرداخت: {{ rec.payment_method_display }}</span>
+  <span>پیش‌پرداخت: {{ rec.advance_rial|rial }}</span>
+  <span>تاریخ بیمه: {{ rec.insurance_date|jalali }}</span>
+  <span>شماره بیمه‌نامه: {{ rec.policy_number|fa|default:"—" }}</span>
+  <span>ثبت‌کننده: {{ rec.created_by.display_name }}</span>
+  <span>تاریخ ثبت: {{ rec.created_at|jalali_dt }}</span>
+</div>
+{% if rec.installments.all %}
+<table>
+  <thead><tr><th>قسط</th><th>مبلغ</th><th>سررسید</th><th>پرداخت‌شده</th><th>مانده</th><th>وضعیت</th></tr></thead>
+  <tbody>
+    {% for inst in rec.installments.all %}
+    <tr><td>{{ inst.sequence|fa }}</td><td>{{ inst.amount_rial|rial }}</td><td>{{ inst.due_date|jalali }}</td><td>{{ inst.paid_rial|rial }}</td><td>{{ inst.remaining_rial|rial }}</td><td>{{ inst.status_label.0 }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if rec.cheques.all %}
+<table>
+  <thead><tr><th>چک</th><th>شناسه صیادی</th><th>بانک</th><th>صادرکننده</th><th>مبلغ</th><th>سررسید</th><th>وضعیت</th></tr></thead>
+  <tbody>
+    {% for chq in rec.cheques.all %}
+    <tr><td>{{ chq.sequence|fa }}</td><td>{{ chq.sayad_id|fa|default:"—" }}</td><td>{{ chq.bank_name|default:"—" }}</td><td>{{ chq.issuer_name|default:"—" }}</td><td>{{ chq.amount_rial|rial }}</td><td>{{ chq.due_date|jalali }}</td><td>{{ chq.get_status_display }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if rec.guarantees.all %}
+<table>
+  <thead><tr><th>ضمانت</th><th>نوع</th><th>شماره/شناسه</th><th>صادرکننده</th><th>مبلغ</th><th>دریافت</th><th>وضعیت</th></tr></thead>
+  <tbody>
+    {% for grt in rec.guarantees.all %}
+    <tr><td>{{ grt.sequence|fa }}</td><td>{{ grt.get_guarantee_type_display }}</td><td>{{ grt.serial_number|fa|default:"—" }}</td><td>{{ grt.issuer_name|default:"—" }}</td><td>{{ grt.amount_rial|rial }}</td><td>{{ grt.received_date|jalali }}</td><td>{{ grt.get_status_display }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endfor %}
+</body>
+</html>

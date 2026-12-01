@@ -1,0 +1,5 @@
+{% load core_tags %}
+<svg class="alarm-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+<span class="alarm-text">اقساط معوق</span>
+{% if summary.overdue_count %}<span class="alarm-dot" aria-label="معوق موجود"></span>{% endif %}
+<svg class="alarm-link-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>

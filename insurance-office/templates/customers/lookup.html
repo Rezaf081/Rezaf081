@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}دفتر بیمه‌گذاران{% endblock %}
+{% block page_title %}دفتر بیمه‌گذاران{% endblock %}
+
+{% block content %}
+<section class="card narrow">
+  <h2>جستجوی پرونده با کد ملی</h2>
+  <div class="lookup-shell">
+  <form id="lookupForm" class="form-inline" autocomplete="off">
+    {% csrf_token %}
+    <label class="field grow">
+      <span>کد ملی (۱۰ رقم)</span>
+      <input type="text" id="nationalCodeSearch" name="national_code" inputmode="numeric"
+             maxlength="10" required placeholder="مثلاً ۰۰۱۲۳۴۵۶۷۸" aria-controls="lookupResult"
+             aria-autocomplete="list">
+    </label>
+    <button type="submit" class="btn btn-primary">جستجو</button>
+  </form>
+  <div id="lookupResult" class="lookup-results" role="status" aria-live="polite"></div>
+  </div>
+  <p class="hint">با وارد کردن ارقام، پرونده‌ها به‌صورت زنده بر اساس کد ملی جستجو می‌شوند. کد ملی در نشانی صفحه قرار نمی‌گیرد.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById("lookupForm");
+  var input = document.getElementById("nationalCodeSearch");
+  var box = document.getElementById("lookupResult");
+  var csrfMeta = document.querySelector('meta[name="csrf-token"]');
+  var csrfToken = csrfMeta ? csrfMeta.content : "";
+  var timer = null;
+  var requestNumber = 0;
+  var previousValue = null;
+  var suggestUrl = "{% url 'customer_lookup_suggest' %}";
+  var prepareUrl = "{% url 'customer_prepare_new_record' %}";
+
+  function clearBox() {
+    box.replaceChildren();
+    box.classList.remove("is-open");
+  }
+
+  function addMessage(text, className) {
+    clearBox();
+    var item = document.createElement("div");
+    item.className = className || "lookup-message";
+    item.textContent = text;
+    box.appendChild(item);
+    box.classList.add("is-open");
+  }
+
+  function addRegisterForm(code) {
+    clearBox();
+    var message = document.createElement("p");
+    message.className = "lookup-message";
+    message.textContent = "پرونده‌ای برای این کد ملی پیدا نشد.";
+    var newForm = document.createElement("form");
+    newForm.method = "post";
+    newForm.action = prepareUrl;
+    newForm.className = "lookup-register-form";
+    var csrf = document.createElement("input");
+    csrf.type = "hidden";
+    csrf.name = "csrfmiddlewaretoken";
+    csrf.value = csrfToken;
+    var codeInput = document.createElement("input");
+    codeInput.type = "hidden";
+    codeInput.name = "national_code";
+    codeInput.value = code;
+    var button = document.createElement("button");
+    button.type = "submit";
+    button.className = "btn btn-primary btn-sm";
+    button.textContent = "رفتن به ثبت بیمه جدید";
+    newForm.append(csrf, codeInput, button);
+    box.append(message, newForm);
+    box.classList.add("is-open");
+  }
+
+  function showResults(data, code) {
+    clearBox();
+    if (data.error) {
+      addMessage(data.error, "lookup-message lookup-error");
+      return;
+    }
+    if (data.results && data.results.length) {
+      var list = document.createElement("ul");
+      list.className = "lookup-list";
+      list.setAttribute("role", "listbox");
+      data.results.forEach(function (result) {
+        var li = document.createElement("li");
+        var link = document.createElement("a");
+        link.className = "lookup-item";
+        link.href = result.url;
+        link.setAttribute("role", "option");
+        link.setAttribute("aria-label", "باز کردن پرونده مشتری " + result.name);
+        var name = document.createElement("strong");
+        name.textContent = result.name;
+        var masked = document.createElement("small");
+        masked.textContent = "کد ملی: " + result.masked_code;
+        var open = document.createElement("span");
+        open.className = "lookup-open-record";
+        open.textContent = "باز کردن پرونده";
+        link.append(name, masked, open);
+        li.appendChild(link);
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+      if (!data.exact && data.results.length === 8) {
+        var hint = document.createElement("small");
+        hint.className = "lookup-message";
+        hint.textContent = "۸ نتیجه‌ی اول نمایش داده شده؛ برای دقیق‌تر شدن، رقم‌های بیشتری وارد کنید.";
+        box.appendChild(hint);
+      }
+      box.classList.add("is-open");
+      return;
+    }
+    if (data.can_register) {
+      addRegisterForm(code);
+      return;
+    }
+    addMessage("پرونده‌ای با این پیشوند پیدا نشد.", "lookup-message");
+  }
+
+  function searchNow() {
+    var code = input.value.trim();
+    if (!code) {
+      previousValue = "";
+      clearBox();
+      return;
+    }
+    if (code === previousValue) return;
+    previousValue = code;
+    var requestId = ++requestNumber;
+    box.replaceChildren();
+    var loading = document.createElement("div");
+    loading.className = "lookup-message";
+    loading.textContent = "در حال جستجو…";
+    box.appendChild(loading);
+    box.classList.add("is-open");
+
+    fetch(suggestUrl, {
+      method: "POST",
+      headers: {"X-CSRFToken": csrfToken, "Content-Type": "application/x-www-form-urlencoded"},
+      body: new URLSearchParams({national_code: code, csrfmiddlewaretoken: csrfToken})
+    }).then(function (response) {
+      return response.json().then(function (data) { return {ok: response.ok, data: data}; });
+    }).then(function (result) {
+      if (requestId !== requestNumber) return;
+      showResults(result.data, code);
+    }).catch(function () {
+      if (requestId === requestNumber) addMessage("خطا در ارتباط با سرور؛ دوباره تلاش کنید.", "lookup-message lookup-error");
+    });
+  }
+
+  function scheduleSearch() {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(searchNow, 180);
+  }
+
+  // Keyup provides live results after every typed key; input also covers paste/mobile keyboards.
+  input.addEventListener("keyup", scheduleSearch);
+  input.addEventListener("input", scheduleSearch);
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    window.clearTimeout(timer);
+    searchNow();
+  });
+})();
+</script>
+{% endblock %}

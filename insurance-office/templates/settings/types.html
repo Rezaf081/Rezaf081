@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}انواع بیمه{% endblock %}
+{% block page_title %}مدیریت انواع بیمه{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head"><h2>انواع بیمه</h2></div>
+  <form method="post" class="form-inline">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create">
+    <label class="field"><span>نام نوع بیمه</span><input type="text" name="name" required></label>
+    <label class="field"><span>گروه</span>
+      <select name="group_id" required>
+        {% for g in groups %}<option value="{{ g.pk }}">{{ g.name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn btn-primary">افزودن</button>
+  </form>
+  <table class="table">
+    <thead><tr><th>گروه</th><th>نام نوع بیمه</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for t in types %}
+      <tr>
+        <td>{{ t.group.name }}</td>
+        <td>{{ t.name }}</td>
+        <td>{% if t.is_active %}<span class="badge badge-ok">فعال</span>{% else %}<span class="badge badge-danger">غیرفعال</span>{% endif %}</td>
+        <td>
+          <form method="post" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="toggle">
+            <input type="hidden" name="pk" value="{{ t.pk }}">
+            <button type="submit" class="btn btn-ghost btn-sm">{% if t.is_active %}غیرفعال{% else %}فعال{% endif %}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="hint">نوع دارای سابقه حذف فیزیکی نمی‌شود؛ فقط غیرفعال می‌شود.</p>
+</section>
+{% endblock %}

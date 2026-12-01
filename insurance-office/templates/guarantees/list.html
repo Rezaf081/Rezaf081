@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% load core_tags %}
+{% block title %}سفته‌ها و ضمانت‌ها{% endblock %}
+{% block page_title %}سفته‌ها و ضمانت‌ها{% endblock %}
+
+{% block content %}
+<section class="card">
+  <div class="card-head">
+    <h2>فهرست ضمانت‌ها</h2>
+    <form method="get" class="form-inline list-search" role="search">
+      <label class="field grow"><span>جستجوی بیمه‌گذار</span>
+        <input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="کد ملی، نام یا نام خانوادگی">
+      </label>
+      <label class="field"><span>وضعیت</span>
+        <select name="status" onchange="this.form.submit()">
+          <option value="">همه</option>
+          {% for value, label in statuses %}
+          <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="btn btn-primary" type="submit">جستجو</button>
+      {% if query or status_filter %}<a class="btn btn-ghost" href="{% url 'guarantees_list' %}">پاک‌کردن فیلتر</a>{% endif %}
+    </form>
+  </div>
+  <p class="hint">وضعیت هر سفته یا چک ضمانت را از فهرست انتخاب کنید. درخواست تغییر وضعیت کارمند تا تأیید مدیر روی پرونده اعمال نمی‌شود.</p>
+  {% if guarantees %}
+  <table class="table">
+    <thead><tr><th>بیمه‌گذار</th><th>نوع</th><th>شماره/شناسه</th><th>صادرکننده</th><th>مبلغ</th><th>تاریخ دریافت</th><th>تاریخ استرداد</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+    <tbody>
+      {% for grt in guarantees %}
+      <tr>
+        <td><a href="{% url 'customer_detail' grt.insurance_record.customer.pk %}">{{ grt.insurance_record.customer.full_name }}</a></td>
+        <td>{{ grt.get_guarantee_type_display }}</td>
+        <td>{{ grt.serial_number|fa|default:"—" }}</td>
+        <td>{{ grt.issuer_name|default:"—" }}</td>
+        <td>{{ grt.amount_rial|rial }}</td>
+        <td>{{ grt.received_date|jalali }}</td>
+        <td>{{ grt.returned_date|jalali|default:"—" }}</td>
+        <td>{{ grt.get_status_display }}</td>
+        <td>
+          {% if perms.guarantees.can_change_guarantee_status %}
+          <button type="button" class="btn btn-ghost btn-sm" data-open-status data-kind="guarantee" data-id="{{ grt.pk }}" data-current="{{ grt.status }}" data-approval-required="{% if perms.accounts.can_manage_users %}false{% else %}true{% endif %}">{% if perms.accounts.can_manage_users %}تغییر وضعیت{% else %}درخواست تغییر وضعیت{% endif %}</button>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">ضمانتی یافت نشد.</div>
+  {% endif %}
+</section>
+{% endblock %}
